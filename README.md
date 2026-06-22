@@ -1,18 +1,32 @@
-# JoshChess
+# ♟️ JoshChess Mini-Trainer
 
-> **Status: Deprecated placeholder — recommended for archive.**
+A tiny, friendly chess practice app for **absolute beginners and kids**. No engine, no login,
+no full game — just three bite-sized exercises to build confidence.
 
-This repository is empty and appears to be a duplicate/placeholder of the main chess project.
+> **This is a small companion to the main chess app, not a replacement.**
+> The full game lives here 👉 **https://github.com/joshuaparris-max/Chess**
 
-## Active project
+## What's inside
 
-The maintained chess app lives here:
+1. **How pieces move** — tap each piece to see its squares highlighted on a real board, with a kid-friendly explanation.
+2. **Find the safe square** — move a Knight to a square the enemy Queen can't capture.
+3. **Is this check?** — quick yes/no quiz over several positions, each with a plain-English reason.
 
-👉 **https://github.com/joshuaparris-max/Chess**
+Progress (pieces learned, quiz wins) is saved locally with a little ⭐ counter.
 
-## Recommendation
+## Run
 
-- **Archive this repository** to avoid confusion with the active `Chess` repo.
-- Do not add new code here — contribute to [`Chess`](https://github.com/joshuaparris-max/Chess) instead.
+Static, single file — no build:
 
-_No source code is present, so no build or tests apply._
+```bash
+start index.html        # Windows — or
+python -m http.server 8000
+```
+
+## Status
+
+See [STATUS.md](STATUS.md). **Working MVP** — three exercises, board rendering, local progress.
+
+## Privacy
+
+No accounts, no tracking. Progress stays in your browser.

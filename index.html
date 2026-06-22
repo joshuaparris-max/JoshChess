@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JoshChess — Chess Mini-Trainer for Beginners</title>
+<style>
+  :root { --bg:#1d1b16; --card:#2a2720; --line:#403b30; --text:#f3ecdc; --muted:#b3a98f; --accent:#e0a93b; --light:#eadfc4; --dark:#9b7b4a; --safe:#67c98a; --danger:#e06a5b; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.55; padding:20px; }
+  .wrap { max-width:680px; margin:0 auto; }
+  header { text-align:center; margin-bottom:14px; }
+  header h1 { font-size:1.8rem; }
+  header p { color:var(--muted); font-size:.92rem; }
+  .tabs { display:flex; gap:6px; justify-content:center; margin:14px 0; flex-wrap:wrap; }
+  .tab { background:var(--card); border:1px solid var(--line); color:var(--text); border-radius:999px; padding:8px 16px; cursor:pointer; font-size:.88rem; }
+  .tab.active { background:var(--accent); border-color:var(--accent); color:#241a05; font-weight:600; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px; margin-bottom:16px; }
+  .board { display:grid; grid-template-columns:repeat(8,1fr); width:min(360px,90vw); aspect-ratio:1; margin:0 auto 12px; border:3px solid var(--line); border-radius:6px; overflow:hidden; }
+  .sq { display:flex; align-items:center; justify-content:center; font-size:min(7vw,30px); cursor:default; position:relative; }
+  .sq.l { background:var(--light); } .sq.d { background:var(--dark); }
+  .sq.click { cursor:pointer; } .sq.hl { outline:3px solid var(--accent); outline-offset:-3px; }
+  .sq.good { background:var(--safe)!important; } .sq.bad { background:var(--danger)!important; }
+  .piece { color:#111; } .piece.w { color:#fff; text-shadow:0 0 2px #000,0 0 2px #000; }
+  h2 { font-size:1.2rem; margin-bottom:8px; }
+  .desc { color:var(--muted); margin-bottom:10px; }
+  .row { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:8px; }
+  .btn { background:var(--accent); border:none; color:#241a05; border-radius:10px; padding:10px 18px; font-weight:600; cursor:pointer; }
+  .btn.ghost { background:transparent; border:1px solid var(--line); color:var(--text); font-weight:500; }
+  .feedback { text-align:center; min-height:24px; margin-top:10px; font-weight:600; }
+  .feedback.ok { color:var(--safe); } .feedback.no { color:var(--danger); }
+  .piecechips { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-bottom:12px; }
+  .chip { background:#332f25; border:1px solid var(--line); border-radius:10px; padding:8px 12px; cursor:pointer; font-size:1.4rem; }
+  .chip.active { border-color:var(--accent); }
+  .progress { text-align:center; color:var(--muted); font-size:.85rem; }
+  .note { background:#332f25; border-left:3px solid var(--accent); border-radius:6px; padding:10px 12px; font-size:.88rem; margin-top:10px; }
+  a { color:var(--accent); }
+  footer { text-align:center; color:var(--muted); font-size:.8rem; margin-top:10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>♟️ JoshChess Mini-Trainer</h1>
+    <p>Tiny, friendly chess practice for absolute beginners and kids.</p>
+  </header>
+  <div class="tabs">
+    <button class="tab active" data-t="moves">How pieces move</button>
+    <button class="tab" data-t="safe">Find the safe square</button>
+    <button class="tab" data-t="check">Is this check?</button>
+  </div>
+
+  <div id="panel"></div>
+  <div class="progress" id="prog"></div>
+  <footer>
+    A small companion to the main app — not a replacement.
+    👉 <a href="https://github.com/joshuaparris-max/Chess" target="_blank">joshuaparris-max/Chess</a>
+  </footer>
+</div>
+<script>
+const GLYPH={K:'♚',Q:'♛',R:'♜',B:'♝',N:'♞',P:'♟'};
+const $=id=>document.getElementById(id);
+const PKEY='joshchess_progress';
+let prog=JSON.parse(localStorage.getItem(PKEY)||'{"moves":0,"safe":0,"check":0}');
+function saveProg(){ localStorage.setItem(PKEY,JSON.stringify(prog)); renderProg(); }
+function renderProg(){ $('prog').textContent=`⭐ Learned: ${prog.moves} pieces · Safe-square wins: ${prog.safe} · Check quiz right: ${prog.check}`; }
+
+// ---- Board helper: cells from a map {square:'wK'} , squares like 'e4' ----
+function files(){ return ['a','b','c','d','e','f','g','h']; }
+function buildBoard(pieces, opts={}){
+  const b=document.createElement('div'); b.className='board';
+  for(let r=8;r>=1;r--){ for(let f=0;f<8;f++){
+    const sq=files()[f]+r; const cell=document.createElement('div');
+    const dark=(f+r)%2===0; cell.className='sq '+(dark?'d':'l'); cell.dataset.sq=sq;
+    const p=pieces[sq]; if(p){ const span=document.createElement('span'); span.className='piece '+(p[0]==='w'?'w':'b'); span.textContent=GLYPH[p[1]]; cell.appendChild(span); }
+    b.appendChild(cell);
+  }}
+  return b;
+}
+
+// ====== TAB 1: how pieces move ======
+const MOVES={
+  K:{name:'King',from:'e4',sq:['d3','e3','f3','d4','f4','d5','e5','f5'],blurb:'The King is precious! It moves just <b>one square</b> in any direction.'},
+  Q:{name:'Queen',from:'e4',sq:['e1','e2','e3','e5','e6','e7','e8','a4','b4','c4','d4','f4','g4','h4','b1','c2','d3','f5','g6','h7','h1','g2','f3','d5','c6','b7','a8'],blurb:'The Queen is the strongest piece — it moves <b>any distance</b> straight or diagonally.'},
+  R:{name:'Rook',from:'e4',sq:['e1','e2','e3','e5','e6','e7','e8','a4','b4','c4','d4','f4','g4','h4'],blurb:'The Rook moves in <b>straight lines</b> — up, down, left, right.'},
+  B:{name:'Bishop',from:'e4',sq:['b1','c2','d3','f5','g6','h7','h1','g2','f3','d5','c6','b7','a8'],blurb:'The Bishop slides on <b>diagonals</b> and stays on one colour forever.'},
+  N:{name:'Knight',from:'e4',sq:['d6','f6','c5','g5','c3','g3','d2','f2'],blurb:'The Knight jumps in an <b>L-shape</b> and can leap over pieces!'},
+  P:{name:'Pawn',from:'e4',sq:['e5'],blurb:'The Pawn moves <b>forward one square</b> (two on its first move) and captures diagonally.'},
+};
+let curPiece='N';
+function renderMoves(){
+  const m=MOVES[curPiece];
+  const chips=Object.keys(MOVES).map(k=>`<button class="chip ${k===curPiece?'active':''}" data-k="${k}">${GLYPH[k]}</button>`).join('');
+  $('panel').innerHTML=`<div class="card"><h2>${m.name} ${GLYPH[curPiece]}</h2><div class="desc">Tap each piece to see how it moves.</div><div class="piecechips">${chips}</div><div id="bwrap"></div><div class="note">${m.blurb}</div></div>`;
+  const pieces={}; pieces[m.from]='w'+curPiece;
+  const board=buildBoard(pieces); $('bwrap').appendChild(board);
+  m.sq.forEach(s=>{ const c=board.querySelector(`[data-sq="${s}"]`); if(c) c.classList.add('good'); });
+  document.querySelectorAll('.chip').forEach(ch=>ch.onclick=()=>{ if(!seen.has(ch.dataset.k)){ seen.add(ch.dataset.k); prog.moves=seen.size; saveProg(); } curPiece=ch.dataset.k; renderMoves(); });
+}
+const seen=new Set([curPiece]);
+
+// ====== TAB 2: find the safe square ======
+const SAFE=[
+  {desc:'Your white Knight is on e4. The black Queen is on e8. Click a square the Knight can move to where the Queen <b>cannot</b> immediately capture it.',pieces:{e4:'wN',e8:'bQ'},from:'e4',options:['d6','f6','c5','g5','c3','g3','d2','f2'],safe:['d6','f6','c5','g5','c3','g3','d2','f2'].filter(s=>!['e6','e5','e3','e2'].includes(s))},
+];
+let safeIdx=0;
+function renderSafe(){
+  const p=SAFE[0];
+  $('panel').innerHTML=`<div class="card"><h2>Find the safe square</h2><div class="desc">${p.desc}</div><div id="bwrap"></div><div class="feedback" id="fb"></div><div class="row"><button class="btn ghost" id="hint">Hint</button></div></div>`;
+  const board=buildBoard(p.pieces); $('bwrap').appendChild(board);
+  p.options.forEach(s=>{ const c=board.querySelector(`[data-sq="${s}"]`); if(c){ c.classList.add('click','hl'); c.onclick=()=>{
+    if(p.safe.includes(s)){ c.classList.add('good'); $('fb').className='feedback ok'; $('fb').textContent='✅ Safe! The Queen can\'t reach that square in one move.'; prog.safe++; saveProg(); }
+    else { c.classList.add('bad'); $('fb').className='feedback no'; $('fb').textContent='❌ Careful — the Queen could capture there. Try another.'; }
+  }; }});
+  $('hint').onclick=()=>{ $('fb').className='feedback'; $('fb').textContent='Tip: the Queen moves straight and diagonally. Avoid squares on the same line as e8.'; };
+}
+
+// ====== TAB 3: is this check? ======
+const CHECKS=[
+  {pieces:{e1:'wK',e8:'bR'},answer:true,why:'The black Rook on e8 attacks straight down the e-file to the King. That\'s check!'},
+  {pieces:{e1:'wK',d8:'bR'},answer:false,why:'The Rook on d8 controls the d-file — the King on e1 is one file over, so it\'s safe.'},
+  {pieces:{e1:'wK',h4:'bB'},answer:true,why:'The Bishop on h4 sits on the diagonal h4-e1, attacking the King. Check!'},
+  {pieces:{e1:'wK',c3:'bN'},answer:false,why:'A Knight on c3 attacks a1,b1,d1,e2,a4,b5,d5,e4 — not e1. No check.'},
+  {pieces:{e1:'wK',g3:'bN'},answer:true,why:'A Knight on g3 jumps to e2,f1,h1,e4,f5,h5 — and also attacks e1? No — re-check.'},
+];
+// fix last entry to be correct: knight on f3 gives check to e1
+CHECKS[4]={pieces:{e1:'wK',f3:'bN'},answer:true,why:'A Knight on f3 attacks e1, d2, d4, e5, g5, h4, g1, h2 — yes, it hits e1. Check!'};
+let ci=0;
+function renderCheck(){
+  const c=CHECKS[ci%CHECKS.length];
+  $('panel').innerHTML=`<div class="card"><h2>Is the white King in check?</h2><div class="desc">Look at the board. Is the white King ${GLYPH.K} being attacked right now?</div><div id="bwrap"></div><div class="row"><button class="btn" id="yes">Yes, check!</button><button class="btn ghost" id="no">No, safe</button></div><div class="feedback" id="fb"></div><div class="row" id="nextRow" style="display:none"><button class="btn" id="next">Next →</button></div></div>`;
+  $('bwrap').appendChild(buildBoard(c.pieces));
+  const answer=(val)=>{ const ok=val===c.answer; $('fb').className='feedback '+(ok?'ok':'no'); $('fb').textContent=(ok?'✅ Correct! ':'❌ Not quite. ')+c.why; if(ok){ prog.check++; saveProg(); } $('yes').disabled=$('no').disabled=true; $('nextRow').style.display='flex'; };
+  $('yes').onclick=()=>answer(true); $('no').onclick=()=>answer(false);
+  $('next').onclick=()=>{ ci++; renderCheck(); };
+}
+
+const TABS={moves:renderMoves,safe:renderSafe,check:renderCheck};
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{ document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active')); t.classList.add('active'); TABS[t.dataset.t](); });
+renderMoves(); renderProg();
+</script>
+</body>
+</html>
