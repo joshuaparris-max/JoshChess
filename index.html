@@ -46,6 +46,7 @@
   </header>
   <div class="tabs">
     <button class="tab active" data-t="moves">How pieces move</button>
+    <button class="tab" data-t="coords">Name the square</button>
     <button class="tab" data-t="safe">Find the safe square</button>
     <button class="tab" data-t="check">Is this check?</button>
   </div>
@@ -61,9 +62,9 @@
 const GLYPH={K:'♚',Q:'♛',R:'♜',B:'♝',N:'♞',P:'♟'};
 const $=id=>document.getElementById(id);
 const PKEY='joshchess_progress';
-let prog=JSON.parse(localStorage.getItem(PKEY)||'{"moves":0,"safe":0,"check":0}');
+let prog=Object.assign({moves:0,safe:0,check:0,coords:0},JSON.parse(localStorage.getItem(PKEY)||'{}'));
 function saveProg(){ localStorage.setItem(PKEY,JSON.stringify(prog)); renderProg(); }
-function renderProg(){ $('prog').textContent=`⭐ Learned: ${prog.moves} pieces · Safe-square wins: ${prog.safe} · Check quiz right: ${prog.check}`; }
+function renderProg(){ $('prog').textContent=`⭐ Pieces: ${prog.moves} · Coords: ${prog.coords} · Safe-square: ${prog.safe} · Check quiz: ${prog.check}`; }
 
 // ---- Board helper: cells from a map {square:'wK'} , squares like 'e4' ----
 function files(){ return ['a','b','c','d','e','f','g','h']; }
@@ -135,7 +136,23 @@ function renderCheck(){
   $('next').onclick=()=>{ ci++; renderCheck(); };
 }
 
-const TABS={moves:renderMoves,safe:renderSafe,check:renderCheck};
+// ====== TAB: name the square (coordinate trainer) ======
+let target=null;
+function renderCoords(){
+  target = files()[Math.floor(Math.random()*8)] + (1+Math.floor(Math.random()*8));
+  $('panel').innerHTML=`<div class="card"><h2>Name the square</h2><div class="desc">Click the highlighted square's <b>name</b>. Files are letters a–h (left→right), ranks are numbers 1–8 (bottom→top).</div><div id="bwrap"></div><div class="feedback" id="fb"></div><div class="row" id="opts"></div></div>`;
+  const board=buildBoard({}); $('bwrap').appendChild(board);
+  const cell=board.querySelector(`[data-sq="${target}"]`); cell.classList.add('hl'); cell.style.background='var(--accent)';
+  // 4 answer options incl. the right one
+  const opts=new Set([target]); while(opts.size<4){ opts.add(files()[Math.floor(Math.random()*8)]+(1+Math.floor(Math.random()*8))); }
+  const shuffled=[...opts].sort(()=>Math.random()-0.5);
+  const o=$('opts');
+  shuffled.forEach(sq=>{ const b=document.createElement('button'); b.className='btn'; b.textContent=sq; b.onclick=()=>{
+    if(sq===target){ $('fb').className='feedback ok'; $('fb').textContent='✅ Correct — that\'s '+target+'!'; prog.coords++; saveProg(); setTimeout(renderCoords,900); }
+    else { $('fb').className='feedback no'; $('fb').textContent='❌ That\'s '+sq+'. Look again — file then rank.'; }
+  }; o.appendChild(b); });
+}
+const TABS={moves:renderMoves,coords:renderCoords,safe:renderSafe,check:renderCheck};
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{ document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active')); t.classList.add('active'); TABS[t.dataset.t](); });
 renderMoves(); renderProg();
 </script>
